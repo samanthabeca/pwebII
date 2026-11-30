@@ -29,6 +29,10 @@ public class Medico extends PessoaFisica {
     @OneToMany(mappedBy = "medico")
     private List<Agenda> agendas = new ArrayList<>();
 
+    // Sem remoção em cascata: o histórico de valores impede a exclusão do médico vinculado.
+    @OneToMany(mappedBy = "medico")
+    private List<ValorConsultaMedico> valoresConsulta = new ArrayList<>();
+
     public String getCrm() {
         return crm;
     }
@@ -59,5 +63,13 @@ public class Medico extends PessoaFisica {
 
     public void setAgendas(List<Agenda> agendas) {
         this.agendas = agendas;
+    }
+
+    public List<ValorConsultaMedico> getValoresConsulta() {
+        return valoresConsulta;
+    }
+
+    public void setValoresConsulta(List<ValorConsultaMedico> valoresConsulta) {
+        this.valoresConsulta = valoresConsulta;
     }
 }
