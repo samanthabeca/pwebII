@@ -151,6 +151,7 @@ class PwebIiApplicationTests {
 	void deveEfetivarApenasUmaTransicaoEntreCancelamentoEConfirmacaoSimultaneos() throws Exception {
 		Agenda agenda = agendaRepository.save(criarAgenda(6L, LocalDate.now().plusDays(301),
 				LocalTime.of(9, 0), StatusAgenda.AGENDADO));
+		garantirPrecoPara(agenda);
 		Agendamento agendamento = criarAgendamento(agenda);
 		CountDownLatch prontas = new CountDownLatch(2);
 		CountDownLatch iniciar = new CountDownLatch(1);
@@ -218,6 +219,7 @@ class PwebIiApplicationTests {
 
 		Agenda horarioAgendado = agendaRepository.save(criarAgenda(6L, LocalDate.now().plusDays(303),
 				LocalTime.of(11, 0), StatusAgenda.AGENDADO));
+		garantirPrecoPara(horarioAgendado);
 		Agendamento agendamento = criarAgendamento(horarioAgendado);
 		assertThrows(IllegalStateException.class, () -> transacao.executeWithoutResult(status -> {
 			agendamentoAlteracaoService.confirmarPresenca(agendamento.getId_agendamento(), autenticacaoSecretaria());
@@ -233,13 +235,13 @@ class PwebIiApplicationTests {
 	@Test
 	void deveCriarNovaVigenciaEncerrandoAAnteriorESemAlterarSeuValorOuInicio() {
 		ValorConsultaMedico primeiraVigencia = valorConsultaMedicoService.cadastrarNovaVigencia(
-				6L, new BigDecimal("150.00"), LocalDate.of(2026, 1, 1), autenticacaoSecretaria());
+				7L, new BigDecimal("150.00"), LocalDate.of(2026, 1, 1), autenticacaoSecretaria());
 
 		ValorConsultaMedico novaVigencia = valorConsultaMedicoService.cadastrarNovaVigencia(
-				6L, new BigDecimal("180.00"), LocalDate.of(2026, 4, 1), autenticacaoSecretaria());
+				7L, new BigDecimal("180.00"), LocalDate.of(2026, 4, 1), autenticacaoSecretaria());
 
 		List<ValorConsultaMedico> historico = valorConsultaMedicoRepository
-				.findAllByMedico_IdOrderByInicioVigenciaAsc(6L);
+				.findAllByMedico_IdOrderByInicioVigenciaAsc(7L);
 		assertEquals(2, historico.size());
 		assertEquals(primeiraVigencia.getId(), historico.getFirst().getId());
 		assertEquals(new BigDecimal("150.00"), historico.getFirst().getValor());
@@ -250,10 +252,10 @@ class PwebIiApplicationTests {
 		assertEquals(null, historico.getLast().getFimVigencia());
 
 		assertThrows(RegraValorConsultaException.class, () -> valorConsultaMedicoService.cadastrarNovaVigencia(
-				6L, new BigDecimal("200.00"), LocalDate.of(2026, 4, 1), autenticacaoSecretaria()));
+				7L, new BigDecimal("200.00"), LocalDate.of(2026, 4, 1), autenticacaoSecretaria()));
 		assertThrows(RegraValorConsultaException.class, () -> valorConsultaMedicoService.cadastrarNovaVigencia(
-				6L, BigDecimal.ZERO, LocalDate.of(2026, 5, 1), autenticacaoSecretaria()));
-		assertEquals(2, valorConsultaMedicoRepository.findAllByMedico_IdOrderByInicioVigenciaAsc(6L).size());
+				7L, BigDecimal.ZERO, LocalDate.of(2026, 5, 1), autenticacaoSecretaria()));
+		assertEquals(2, valorConsultaMedicoRepository.findAllByMedico_IdOrderByInicioVigenciaAsc(7L).size());
 	}
 
 	@Test
@@ -552,6 +554,8 @@ class PwebIiApplicationTests {
 		atualizarStatusDaConsulta(consulta, StatusConsulta.EM_ATENDIMENTO);
 		assertEquals(StatusConsulta.EM_ATENDIMENTO,
 				consultaRepository.findById(consulta.getId_consulta()).orElseThrow().getStatus());
+		assertEquals(new BigDecimal("100.00"), consultaRepository.findById(consulta.getId_consulta())
+				.orElseThrow().getValorPraticado());
 
 		consulta = consultaRepository.findById(consulta.getId_consulta()).orElseThrow();
 		atualizarStatusDaConsulta(consulta, StatusConsulta.CONCLUIDA);
@@ -645,7 +649,7 @@ class PwebIiApplicationTests {
 				.param("data", consulta.getData().toString())
 				.param("paciente.id", consulta.getPaciente().getId().toString())
 				.param("medico.id", consulta.getMedico().getId().toString())
-				.param("valor", consulta.getValor().toPlainString())
+				.param("valorPraticado", "999.99")
 				.param("observacao", consulta.getObservacao())
 				.param("status", statusConsulta.name()))
 				.andExpect(status().is3xxRedirection())
@@ -664,7 +668,7 @@ class PwebIiApplicationTests {
 		consulta.setPaciente(agendamento.getPaciente());
 		consulta.setMedico(agenda.getMedico());
 		consulta.setData(agenda.getData().atTime(agenda.getHorario()));
-		consulta.setValor(new BigDecimal("100.00"));
+		consulta.setValorPraticado(new BigDecimal("100.00"));
 		consulta.setObservacao(observacao);
 		consulta.setStatus(StatusConsulta.CRIADA);
 		return consulta;
@@ -711,6 +715,20 @@ class PwebIiApplicationTests {
 		agenda.setHorario(horario);
 		agenda.setStatus(status);
 		return agenda;
+	}
+
+	private BigDecimal garantirPrecoPara(Agenda agenda) {
+		List<ValorConsultaMedico> vigencias = valorConsultaMedicoRepository.findVigenciasAplicaveis(
+				agenda.getMedico().getId(), agenda.getData());
+		if (!vigencias.isEmpty()) {
+			return vigencias.getFirst().getValor();
+		}
+
+		ValorConsultaMedico valor = new ValorConsultaMedico();
+		valor.setMedico(agenda.getMedico());
+		valor.setValor(new BigDecimal("100.00"));
+		valor.setInicioVigencia(LocalDate.of(2000, 1, 1));
+		return valorConsultaMedicoRepository.save(valor).getValor();
 	}
 
 	@Test
@@ -764,6 +782,7 @@ class PwebIiApplicationTests {
 	void deveCriarConsultaSomenteAoConfirmarComparecimentoPelaEquipe() throws Exception {
 		Agenda agenda = agendaRepository.save(criarAgenda(6L, LocalDate.now().plusDays(31),
 				LocalTime.of(15, 0), StatusAgenda.AGENDADO));
+		BigDecimal valorEsperado = garantirPrecoPara(agenda);
 		Agendamento agendamento = criarAgendamento(agenda);
 		agendamento.setStatus(StatusAgendamento.CONFIRMADO);
 		agendamento.setTokenConfirmacaoPresenca(java.util.UUID.randomUUID().toString());
@@ -787,7 +806,7 @@ class PwebIiApplicationTests {
 		assertEquals(agenda.getMedico().getId(), consulta.getMedico().getId());
 		assertEquals(agenda.getData().atTime(agenda.getHorario()), consulta.getData());
 		assertEquals(StatusConsulta.CRIADA, consulta.getStatus());
-		assertEquals(null, consulta.getValor());
+		assertEquals(valorEsperado, consulta.getValorPraticado());
 		assertEquals(null, consulta.getObservacao());
 		mockMvc.perform(post("/consulta/update")
 				.with(user(usuarioDetailsService.loadUserByUsername("analima@mail.com")))
@@ -799,7 +818,7 @@ class PwebIiApplicationTests {
 				.param("status", StatusConsulta.EM_ATENDIMENTO.name()))
 				.andExpect(status().isOk())
 				.andExpect(view().name("consulta/form"))
-				.andExpect(model().attributeHasFieldErrors("consulta", "valor", "observacao"));
+				.andExpect(model().attributeHasFieldErrors("consulta", "observacao"));
 
 		assertThrows(RegraAgendaException.class,
 				() -> agendamentoAlteracaoService.confirmarPresenca(agendamento.getId_agendamento(), autenticacaoSecretaria()));
@@ -821,6 +840,7 @@ class PwebIiApplicationTests {
 	void devePermitirCriacaoManualDaConsultaComComparecimentoDeclarado() throws Exception {
 		Agenda agenda = agendaRepository.save(criarAgenda(6L, LocalDate.now().plusDays(70),
 				LocalTime.of(9, 0), StatusAgenda.DISPONIVEL));
+		BigDecimal valorEsperado = garantirPrecoPara(agenda);
 
 		mockMvc.perform(get("/consulta/form")
 				.param("agendaId", agenda.getId_agenda().toString())
@@ -842,8 +862,27 @@ class PwebIiApplicationTests {
 		Agendamento agendamento = agendamentoRepository.findAllByAgendaId(agenda.getId_agenda()).getFirst();
 		assertEquals(StatusAgendamento.REALIZADO, agendamento.getStatus());
 		Consulta consulta = consultaRepository.findByAgendamentoId(agendamento.getId_agendamento()).orElseThrow();
-		assertEquals(null, consulta.getValor());
+		assertEquals(valorEsperado, consulta.getValorPraticado());
 		assertEquals(null, consulta.getObservacao());
+	}
+
+	@Test
+	@Transactional
+	void deveImpedirCriacaoDeConsultaQuandoNaoHaPrecoParaDataDoAtendimento() throws Exception {
+		Agenda agenda = agendaRepository.save(criarAgenda(8L, LocalDate.now().plusDays(80),
+				LocalTime.of(10, 0), StatusAgenda.AGENDADO));
+		Agendamento agendamento = criarAgendamento(agenda);
+
+		mockMvc.perform(post("/agendamento/{id}/confirmar-presenca", agendamento.getId_agendamento())
+				.with(user(usuarioDetailsService.loadUserByUsername("analima@mail.com")))
+				.with(csrf()))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(flash().attribute("mensagemErro",
+						"Não existe preço de consulta cadastrado para este médico na data informada."));
+
+		assertEquals(StatusAgendamento.AGENDADO,
+				agendamentoRepository.findById(agendamento.getId_agendamento()).orElseThrow().getStatus());
+		assertFalse(consultaRepository.findByAgendamentoId(agendamento.getId_agendamento()).isPresent());
 	}
 
 

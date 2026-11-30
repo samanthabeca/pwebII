@@ -41,13 +41,7 @@
                 <div class="invalid-feedback" th:errors="*{pacienteId}"></div>
             </div>
 
-            <div class="mb-3">
-                <label for="valor" class="form-label">Valor:</label>
-                <input type="number" th:field="*{valor}" id="valor" class="form-control"
-                       th:classappend="${#fields.hasErrors('valor')} ? 'is-invalid' : ''"
-                       min="0.01" step="0.01" placeholder="Digite o valor da consulta">
-                <div class="invalid-feedback" th:errors="*{valor}"></div>
-            </div>
+            <p class="text-muted">O valor será definido automaticamente conforme a vigência do médico na data do atendimento.</p>
 
             <div class="mb-3">
                 <label for="observacao" class="form-label">Observação:</label>

@@ -36,8 +36,8 @@
                         <p th:text="${#temporals.format(consulta.data, 'dd/MM/yyyy - HH:mm')}"></p>
                     </div>
                     <div class="col-md-6">
-                        <strong>Valor:</strong>
-                        <p th:text="${consulta.valor != null ? 'R$ ' + #numbers.formatDecimal(consulta.valor, 1, 'POINT', 2, 'COMMA') : '-'}"></p>
+                        <strong>Valor praticado:</strong>
+                        <p th:text="${consulta.valorPraticado != null ? 'R$ ' + #numbers.formatDecimal(consulta.valorPraticado, 1, 'POINT', 2, 'COMMA') : 'Não informado'}"></p>
                     </div>
                     <div class="col-md-6">
                         <strong>Status:</strong>
