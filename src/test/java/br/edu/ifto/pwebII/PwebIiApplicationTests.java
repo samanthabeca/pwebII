@@ -261,6 +261,75 @@ class PwebIiApplicationTests {
 
 	@Test
 	@Transactional
+	void deveManterPrecoAtualAteInicioFuturoEAplicarLimitesDasVigencias() {
+		LocalDate hoje = LocalDate.now();
+		LocalDate inicioFuturo = hoje.plusDays(10);
+		valorConsultaMedicoService.cadastrarNovaVigencia(8L, new BigDecimal("100.00"),
+				hoje.minusDays(10), autenticacaoSecretaria());
+		valorConsultaMedicoService.cadastrarNovaVigencia(8L, new BigDecimal("180.00"),
+				inicioFuturo, autenticacaoSecretaria());
+		br.edu.ifto.pwebII.model.entity.Medico medico = medicoRepository.findById(8L).orElseThrow();
+
+		assertEquals(new BigDecimal("100.00"), valorConsultaMedicoService.buscarPrecoVigenteHoje(medico));
+		assertEquals(new BigDecimal("100.00"), valorConsultaMedicoService.buscarPrecoAplicavel(medico,
+				inicioFuturo.minusDays(1)));
+		assertEquals(new BigDecimal("180.00"), valorConsultaMedicoService.buscarPrecoAplicavel(medico,
+				inicioFuturo));
+	}
+
+	@Test
+	void deveManterHistoricoConsistenteComVigenciasConcorrentes() throws Exception {
+		List<ValorConsultaMedico> historicoInicial = valorConsultaMedicoRepository
+				.findAllByMedico_IdOrderByInicioVigenciaAsc(6L);
+		LocalDate inicioSimultaneo = LocalDate.now().plusYears(20);
+		ValorConsultaMedico ultimoValorInicial = historicoInicial.isEmpty() ? null : historicoInicial.getLast();
+		if (ultimoValorInicial != null && !inicioSimultaneo.isAfter(ultimoValorInicial.getInicioVigencia())) {
+			inicioSimultaneo = ultimoValorInicial.getInicioVigencia().plusDays(1);
+		}
+		final LocalDate inicioDaDisputa = inicioSimultaneo;
+		final LocalDate fimOriginalDoUltimoValor = ultimoValorInicial == null
+				? null : ultimoValorInicial.getFimVigencia();
+		final Long idDoUltimoValor = ultimoValorInicial == null ? null : ultimoValorInicial.getId();
+
+		CountDownLatch prontas = new CountDownLatch(2);
+		CountDownLatch iniciar = new CountDownLatch(1);
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		Callable<Boolean> cadastrarPrimeiroValor = () -> cadastrarConcorrentemente(6L, new BigDecimal("150.00"),
+				inicioDaDisputa, prontas, iniciar);
+		Callable<Boolean> cadastrarSegundoValor = () -> cadastrarConcorrentemente(6L, new BigDecimal("160.00"),
+				inicioDaDisputa, prontas, iniciar);
+
+		try {
+			Future<Boolean> primeiro = executor.submit(cadastrarPrimeiroValor);
+			Future<Boolean> segundo = executor.submit(cadastrarSegundoValor);
+			assertTrue(prontas.await(5, TimeUnit.SECONDS));
+			iniciar.countDown();
+			assertEquals(1, (primeiro.get(10, TimeUnit.SECONDS) ? 1 : 0)
+					+ (segundo.get(10, TimeUnit.SECONDS) ? 1 : 0));
+		} finally {
+			executor.shutdownNow();
+		}
+
+		List<ValorConsultaMedico> historicoFinal = valorConsultaMedicoRepository
+				.findAllByMedico_IdOrderByInicioVigenciaAsc(6L);
+		assertEquals(1, historicoFinal.stream()
+				.filter(valor -> valor.getInicioVigencia().equals(inicioDaDisputa)).count());
+		assertEquals(historicoInicial.size() + 1, historicoFinal.size());
+		if (ultimoValorInicial != null) {
+			assertEquals(inicioDaDisputa.minusDays(1), historicoFinal.get(historicoFinal.size() - 2).getFimVigencia());
+		}
+
+		valorConsultaMedicoRepository.deleteAll(historicoFinal.stream()
+				.filter(valor -> valor.getInicioVigencia().equals(inicioDaDisputa)).toList());
+		if (idDoUltimoValor != null) {
+			ValorConsultaMedico ultimoValorRestaurado = valorConsultaMedicoRepository.findById(idDoUltimoValor).orElseThrow();
+			ultimoValorRestaurado.setFimVigencia(fimOriginalDoUltimoValor);
+			valorConsultaMedicoRepository.save(ultimoValorRestaurado);
+		}
+	}
+
+	@Test
+	@Transactional
 	void deveAplicarEscopoDeAcessoAoGerenciamentoDeValores() {
 		ValorConsultaMedico valorDaMedica = new ValorConsultaMedico();
 		valorDaMedica.setMedico(medicoRepository.findById(6L).orElseThrow());
@@ -913,6 +982,19 @@ class PwebIiApplicationTests {
 		return new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
 				"maria@mail.com", null,
 				org.springframework.security.core.authority.AuthorityUtils.createAuthorityList("ROLE_MEDICO"));
+	}
+
+	private boolean cadastrarConcorrentemente(Long medicoId, BigDecimal valor, LocalDate inicioVigencia,
+											 CountDownLatch prontas, CountDownLatch iniciar) throws InterruptedException {
+		prontas.countDown();
+		iniciar.await(5, TimeUnit.SECONDS);
+		try {
+			valorConsultaMedicoService.cadastrarNovaVigencia(medicoId, valor, inicioVigencia,
+					autenticacaoSecretaria());
+			return true;
+		} catch (RegraValorConsultaException ex) {
+			return false;
+		}
 	}
 
 	private Agenda criarAgenda(Long medicoId, LocalDate data, LocalTime horario, StatusAgenda status) {
