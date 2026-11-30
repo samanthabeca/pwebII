@@ -17,9 +17,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.format.annotation.DateTimeFormat;
 
+import java.util.LinkedHashMap;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 @Controller
 @RequestMapping("valor-consulta")
@@ -59,6 +62,49 @@ public class ValorConsultaMedicoController {
 
         carregarDados(cadastroValorConsulta, model);
         return "valor-consulta/form";
+    }
+
+    @GetMapping("/list")
+    public String listar(@RequestParam(required = false) Long medicoId,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                         LocalDate inicioPeriodo,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                         LocalDate fimPeriodo,
+                         ModelMap model) {
+        Authentication autenticacao = autenticacao();
+        List<Medico> medicosPermitidos = valorConsultaMedicoService.medicosPermitidos(autenticacao);
+        boolean medicoRestrito = valorConsultaMedicoService.medicoEstaRestritoAPropriosValores(autenticacao);
+
+        if (medicoRestrito && !medicosPermitidos.isEmpty()) {
+            medicoId = medicosPermitidos.getFirst().getId();
+        }
+
+        Long medicoIdFiltrado = medicoId;
+        List<Medico> medicosDaListagem = medicoIdFiltrado == null ? medicosPermitidos : medicosPermitidos.stream()
+                .filter(medico -> medico.getId().equals(medicoIdFiltrado))
+                .toList();
+        Map<Medico, ValorConsultaMedico> precosVigentes = precosVigentes(medicosDaListagem, autenticacao);
+
+        List<ValorConsultaMedico> historico = List.of();
+        if (inicioPeriodo != null && fimPeriodo != null && fimPeriodo.isBefore(inicioPeriodo)) {
+            model.addAttribute("mensagemErro", "A data final do filtro não pode ser anterior à data inicial.");
+        } else {
+            try {
+                historico = valorConsultaMedicoService.pesquisarHistorico(medicoId, inicioPeriodo, fimPeriodo,
+                        autenticacao);
+            } catch (RegraValorConsultaException ex) {
+                model.addAttribute("mensagemErro", ex.getMessage());
+            }
+        }
+
+        model.addAttribute("medicos", medicosPermitidos);
+        model.addAttribute("medicoRestrito", medicoRestrito);
+        model.addAttribute("precosVigentes", precosVigentes);
+        model.addAttribute("historico", historico);
+        model.addAttribute("medicoIdFiltro", medicoId);
+        model.addAttribute("inicioPeriodoFiltro", inicioPeriodo);
+        model.addAttribute("fimPeriodoFiltro", fimPeriodo);
+        return "valor-consulta/list";
     }
 
     private void carregarDados(CadastroValorConsultaForm cadastroValorConsulta, ModelMap model) {
@@ -106,5 +152,20 @@ public class ValorConsultaMedicoController {
 
     private Authentication autenticacao() {
         return SecurityContextHolder.getContext().getAuthentication();
+    }
+
+    private Map<Medico, ValorConsultaMedico> precosVigentes(List<Medico> medicos, Authentication autenticacao) {
+        LocalDate hoje = LocalDate.now();
+        Map<Medico, ValorConsultaMedico> precos = new LinkedHashMap<>();
+        for (Medico medico : medicos) {
+            ValorConsultaMedico valorVigente = valorConsultaMedicoService.listarHistorico(medico.getId(), autenticacao)
+                    .stream()
+                    .filter(valor -> !valor.getInicioVigencia().isAfter(hoje))
+                    .filter(valor -> valor.getFimVigencia() == null || !valor.getFimVigencia().isBefore(hoje))
+                    .findFirst()
+                    .orElse(null);
+            precos.put(medico, valorVigente);
+        }
+        return precos;
     }
 }

@@ -26,5 +26,21 @@ public interface ValorConsultaMedicoRepository extends JpaRepository<ValorConsul
     List<ValorConsultaMedico> findVigenciasAplicaveis(@Param("medicoId") Long medicoId,
                                                        @Param("dataReferencia") LocalDate dataReferencia);
 
+    /** Retorna vigências que se sobrepõem, ainda que parcialmente, ao período pesquisado. */
+    @Query("""
+            select valorConsulta
+            from ValorConsultaMedico valorConsulta
+            join fetch valorConsulta.medico medico
+            where (:medicoId is null or medico.id = :medicoId)
+              and (:inicioPeriodo is null
+                   or valorConsulta.fimVigencia is null
+                   or valorConsulta.fimVigencia >= :inicioPeriodo)
+              and (:fimPeriodo is null or valorConsulta.inicioVigencia <= :fimPeriodo)
+            order by medico.nome asc, valorConsulta.inicioVigencia asc
+            """)
+    List<ValorConsultaMedico> findComIntersecaoDePeriodo(@Param("medicoId") Long medicoId,
+                                                          @Param("inicioPeriodo") LocalDate inicioPeriodo,
+                                                          @Param("fimPeriodo") LocalDate fimPeriodo);
+
     boolean existsByMedico_Id(Long medicoId);
 }

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html th:replace="~{fragments/layout :: layout(~{::head}, ~{::main})}">
+
+<head th:replace="~{fragments/head :: head(~{},~{::title})}">
+    <title>Valores de consulta</title>
+</head>
+
+<body>
+<header th:replace="~{fragments/header :: header}"></header>
+<main>
+    <div class="container mt-5">
+        <h1>Valores de consulta</h1>
+        <p class="text-muted">Acompanhe os preços vigentes e consulte o histórico de vigências por médico.</p>
+        <div th:replace="~{fragments/mensagens :: mensagens}"></div>
+
+        <form th:action="@{/valor-consulta/list}" method="get" class="row g-3 align-items-end mt-2">
+            <div class="col-md-4" th:unless="${medicoRestrito}">
+                <label for="medicoId" class="form-label">Médico</label>
+                <select id="medicoId" name="medicoId" class="form-select">
+                    <option value="">Todos os médicos</option>
+                    <option th:each="medico : ${medicos}" th:value="${medico.id}" th:text="${medico.nome}"
+                            th:selected="${medico.id == medicoIdFiltro}"></option>
+                </select>
+            </div>
+            <input th:if="${medicoRestrito}" type="hidden" name="medicoId" th:value="${medicoIdFiltro}">
+            <div class="col-md-3">
+                <label for="inicioPeriodo" class="form-label">Início do período</label>
+                <input id="inicioPeriodo" name="inicioPeriodo" type="date" class="form-control" th:value="${inicioPeriodoFiltro}">
+            </div>
+            <div class="col-md-3">
+                <label for="fimPeriodo" class="form-label">Fim do período</label>
+                <input id="fimPeriodo" name="fimPeriodo" type="date" class="form-control" th:value="${fimPeriodoFiltro}">
+            </div>
+            <div class="col-md-auto">
+                <button type="submit" class="btn btn-primary">Filtrar</button>
+                <a th:href="@{/valor-consulta/list}" class="btn btn-outline-secondary">Limpar</a>
+            </div>
+        </form>
+
+        <section class="mt-5">
+            <h2 class="h4">Preços vigentes hoje</h2>
+            <div class="table-responsive">
+                <table class="table table-striped align-middle">
+                    <thead><tr><th>Médico</th><th>Preço atual</th><th>Início da vigência</th><th></th></tr></thead>
+                    <tbody>
+                    <tr th:each="preco : ${precosVigentes}">
+                        <td th:text="${preco.key.nome}"></td>
+                        <td>
+                            <span th:if="${preco.value != null}" class="badge text-bg-success"
+                                  th:text="${'R$ ' + #numbers.formatDecimal(preco.value.valor, 1, 'POINT', 2, 'COMMA')}"></span>
+                            <span th:if="${preco.value == null}" class="badge text-bg-warning">Sem preço vigente</span>
+                        </td>
+                        <td th:text="${preco.value != null ? #temporals.format(preco.value.inicioVigencia, 'dd/MM/yyyy') : '-'}"></td>
+                        <td><a th:href="@{/valor-consulta(medicoId=${preco.key.id})}" class="btn btn-sm btn-outline-info">Ver histórico</a></td>
+                    </tr>
+                    <tr th:if="${#maps.isEmpty(precosVigentes)}"><td colspan="4" class="text-muted">Nenhum médico encontrado.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="mt-5">
+            <h2 class="h4">Histórico de vigências</h2>
+            <p class="text-muted">O filtro de período inclui toda vigência que tenha qualquer interseção com o intervalo informado.</p>
+            <div class="table-responsive">
+                <table class="table table-bordered align-middle">
+                    <thead class="table-light"><tr><th>Médico</th><th>Valor</th><th>Início</th><th>Encerramento</th><th>Situação</th></tr></thead>
+                    <tbody>
+                    <tr th:each="vigencia : ${historico}"
+                        th:classappend="${vigencia.inicioVigencia.isAfter(T(java.time.LocalDate).now()) ? 'table-info' : (vigencia.fimVigencia != null and vigencia.fimVigencia.isBefore(T(java.time.LocalDate).now()) ? 'table-secondary' : 'table-success')}">
+                        <td th:text="${vigencia.medico.nome}"></td>
+                        <td th:text="${'R$ ' + #numbers.formatDecimal(vigencia.valor, 1, 'POINT', 2, 'COMMA')}"></td>
+                        <td th:text="${#temporals.format(vigencia.inicioVigencia, 'dd/MM/yyyy')}"></td>
+                        <td th:text="${vigencia.fimVigencia != null ? #temporals.format(vigencia.fimVigencia, 'dd/MM/yyyy') : 'Sem encerramento'}"></td>
+                        <td>
+                            <span th:if="${vigencia.inicioVigencia.isAfter(T(java.time.LocalDate).now())}" class="badge text-bg-info">Futura</span>
+                            <span th:if="${not vigencia.inicioVigencia.isAfter(T(java.time.LocalDate).now()) and (vigencia.fimVigencia == null or not vigencia.fimVigencia.isBefore(T(java.time.LocalDate).now()))}" class="badge text-bg-success">Atual</span>
+                            <span th:if="${vigencia.fimVigencia != null and vigencia.fimVigencia.isBefore(T(java.time.LocalDate).now())}" class="badge text-bg-secondary">Anterior</span>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(historico)}"><td colspan="5" class="text-muted">Nenhuma vigência encontrada para os filtros informados.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</main>
+</body>
+</html>

@@ -359,6 +359,55 @@ class PwebIiApplicationTests {
 	}
 
 	@Test
+	@Transactional
+	void deveFiltrarHistoricoPelaIntersecaoDaVigenciaComOPeriodo() {
+		ValorConsultaMedico vigenciaDeJaneiroAMarco = new ValorConsultaMedico();
+		vigenciaDeJaneiroAMarco.setMedico(medicoRepository.findById(8L).orElseThrow());
+		vigenciaDeJaneiroAMarco.setValor(new BigDecimal("120.00"));
+		vigenciaDeJaneiroAMarco.setInicioVigencia(LocalDate.of(2026, 1, 1));
+		vigenciaDeJaneiroAMarco.setFimVigencia(LocalDate.of(2026, 3, 31));
+		valorConsultaMedicoRepository.save(vigenciaDeJaneiroAMarco);
+
+		List<ValorConsultaMedico> resultado = valorConsultaMedicoService.pesquisarHistorico(8L,
+				LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 28), autenticacaoSecretaria());
+		assertEquals(List.of(vigenciaDeJaneiroAMarco.getId()), resultado.stream()
+				.map(ValorConsultaMedico::getId).toList());
+		assertThrows(RegraValorConsultaException.class, () -> valorConsultaMedicoService.pesquisarHistorico(8L,
+				LocalDate.of(2026, 3, 1), LocalDate.of(2026, 2, 28), autenticacaoSecretaria()));
+	}
+
+	@Test
+	@Transactional
+	void deveRestringirResultadosDaListagemAoMedicoAutenticadoEValidarPeriodo() throws Exception {
+		ValorConsultaMedico valorDaMaria = new ValorConsultaMedico();
+		valorDaMaria.setMedico(medicoRepository.findById(6L).orElseThrow());
+		valorDaMaria.setValor(new BigDecimal("100.00"));
+		valorDaMaria.setInicioVigencia(LocalDate.of(2000, 1, 1));
+		valorConsultaMedicoRepository.save(valorDaMaria);
+
+		ValorConsultaMedico valorDoDerick = new ValorConsultaMedico();
+		valorDoDerick.setMedico(medicoRepository.findById(7L).orElseThrow());
+		valorDoDerick.setValor(new BigDecimal("200.00"));
+		valorDoDerick.setInicioVigencia(LocalDate.of(2000, 1, 1));
+		valorConsultaMedicoRepository.save(valorDoDerick);
+
+		mockMvc.perform(get("/valor-consulta/list").param("medicoId", "7")
+				.with(user(usuarioDetailsService.loadUserByUsername("maria@mail.com"))))
+				.andExpect(status().isOk())
+				.andExpect(view().name("valor-consulta/list"))
+				.andExpect(model().attribute("medicoIdFiltro", 6L))
+				.andExpect(content().string(containsString("Maria Souza")))
+				.andExpect(content().string(not(containsString("Derick Silva"))));
+
+		mockMvc.perform(get("/valor-consulta/list")
+				.param("inicioPeriodo", "2026-03-01")
+				.param("fimPeriodo", "2026-02-28")
+				.with(user(usuarioDetailsService.loadUserByUsername("analima@mail.com"))))
+				.andExpect(status().isOk())
+				.andExpect(content().string(containsString("A data final do filtro não pode ser anterior à data inicial.")));
+	}
+
+	@Test
 	void contextLoads() {
 	}
 
