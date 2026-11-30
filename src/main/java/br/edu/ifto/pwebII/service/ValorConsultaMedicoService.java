@@ -79,6 +79,19 @@ public class ValorConsultaMedicoService {
         return valorConsultaMedicoRep.findAllByMedico_IdOrderByInicioVigenciaAsc(medicoId);
     }
 
+    /** Médicos veem apenas a própria opção; a equipe pode selecionar qualquer médico. */
+    public List<Medico> medicosPermitidos(Authentication autenticacao) {
+        if (podeGerenciarValoresDeQualquerMedico(autenticacao)) {
+            return medicoRep.findAllByOrderByNomeAsc();
+        }
+        return List.of(medicoAutenticado(autenticacao));
+    }
+
+    public boolean medicoEstaRestritoAPropriosValores(Authentication autenticacao) {
+        return possuiPerfil(autenticacao, "ROLE_MEDICO")
+                && !podeGerenciarValoresDeQualquerMedico(autenticacao);
+    }
+
     /** Obtém o preço aplicável na data de referência, com encerramento inclusivo. */
     public BigDecimal buscarPrecoAplicavel(Medico medico, LocalDate dataReferencia) {
         if (medico == null || medico.getId() == null || dataReferencia == null) {
