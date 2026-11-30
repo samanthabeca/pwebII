@@ -576,6 +576,8 @@ public class ConsultaController {
 
     private void preservarVinculoDoAgendamento(Consulta consulta, Consulta consultaPersistida,
                                                 BindingResult resultado) {
+        // O preço é um snapshot do atendimento e nunca é aceito da requisição de edição.
+        consulta.setValorPraticado(consultaPersistida.getValorPraticado());
         Agendamento agendamento = consultaPersistida.getAgendamento();
         if (agendamento == null) {
             return;
@@ -600,6 +602,5 @@ public class ConsultaController {
         consulta.setPaciente(agendamento.getPaciente());
         consulta.setMedico(agenda.getMedico());
         consulta.setData(agenda.getData().atTime(agenda.getHorario()));
-        consulta.setValorPraticado(consultaPersistida.getValorPraticado());
     }
 }

@@ -408,6 +408,58 @@ class PwebIiApplicationTests {
 	}
 
 	@Test
+	@Transactional
+	void deveExibirValorPraticadoEPreservarDadosDefinidosPeloAgendamento() throws Exception {
+		Agenda agenda = agendaRepository.save(criarAgenda(6L, LocalDate.now().plusDays(20),
+				LocalTime.of(14, 0), StatusAgenda.AGENDADO));
+		Consulta consulta = criarConsultaAgendada(agenda, "Observação original");
+		consulta.setValorPraticado(new BigDecimal("123.45"));
+		consulta = consultaRepository.save(consulta);
+
+		Consulta consultaLegada = new Consulta();
+		consultaLegada.setData(LocalDate.now().plusDays(21).atTime(15, 0));
+		consultaLegada.setPaciente(pacienteRepository.findByEmailIgnoreCase("rui@mail.com").orElseThrow());
+		consultaLegada.setMedico(agenda.getMedico());
+		consultaLegada.setStatus(StatusConsulta.CRIADA);
+		consultaRepository.save(consultaLegada);
+
+		mockMvc.perform(get("/consulta/list")
+				.with(user(usuarioDetailsService.loadUserByUsername("analima@mail.com"))))
+				.andExpect(status().isOk())
+				.andExpect(content().string(containsString("R$ 123,45")))
+				.andExpect(content().string(containsString("Valor não informado")));
+		mockMvc.perform(get("/consulta/{id}", consulta.getId_consulta())
+				.with(user(usuarioDetailsService.loadUserByUsername("analima@mail.com"))))
+				.andExpect(status().isOk())
+				.andExpect(content().string(containsString("R$ 123,45")));
+		mockMvc.perform(get("/consulta/edit/{id}", consulta.getId_consulta())
+				.with(user(usuarioDetailsService.loadUserByUsername("maria@mail.com"))))
+				.andExpect(status().isOk())
+				.andExpect(content().string(containsString("Data e horário são definidos pelo agendamento.")))
+				.andExpect(content().string(containsString("Médico definido pelo agendamento.")))
+				.andExpect(content().string(containsString("R$ 123,45")));
+
+		mockMvc.perform(post("/consulta/update")
+				.with(user(usuarioDetailsService.loadUserByUsername("maria@mail.com")))
+				.with(csrf())
+				.param("id_consulta", consulta.getId_consulta().toString())
+				.param("data", agenda.getData().plusDays(1).atTime(agenda.getHorario()).toString())
+				.param("paciente.id", consulta.getPaciente().getId().toString())
+				.param("medico.id", "7")
+				.param("valorPraticado", "999.99")
+				.param("observacao", consulta.getObservacao())
+				.param("status", StatusConsulta.CRIADA.name()))
+				.andExpect(status().isOk())
+				.andExpect(view().name("consulta/form"))
+				.andExpect(model().attributeHasErrors("consulta"));
+
+		Consulta preservada = consultaRepository.findById(consulta.getId_consulta()).orElseThrow();
+		assertEquals(agenda.getData().atTime(agenda.getHorario()), preservada.getData());
+		assertEquals(agenda.getMedico().getId(), preservada.getMedico().getId());
+		assertEquals(new BigDecimal("123.45"), preservada.getValorPraticado());
+	}
+
+	@Test
 	void contextLoads() {
 	}
 
