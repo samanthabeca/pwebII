@@ -64,6 +64,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -256,6 +257,51 @@ class PwebIiApplicationTests {
 		assertThrows(RegraValorConsultaException.class, () -> valorConsultaMedicoService.cadastrarNovaVigencia(
 				7L, BigDecimal.ZERO, LocalDate.of(2026, 5, 1), autenticacaoSecretaria()));
 		assertEquals(2, valorConsultaMedicoRepository.findAllByMedico_IdOrderByInicioVigenciaAsc(7L).size());
+	}
+
+	@Test
+	@Transactional
+	void deveAplicarEscopoDeAcessoAoGerenciamentoDeValores() {
+		ValorConsultaMedico valorDaMedica = new ValorConsultaMedico();
+		valorDaMedica.setMedico(medicoRepository.findById(6L).orElseThrow());
+		valorDaMedica.setValor(new BigDecimal("100.00"));
+		valorDaMedica.setInicioVigencia(LocalDate.of(1900, 1, 1));
+		valorConsultaMedicoRepository.save(valorDaMedica);
+
+		List<ValorConsultaMedico> proprioHistorico = valorConsultaMedicoService
+				.listarHistorico(6L, autenticacaoMedicoMaria());
+		assertTrue(proprioHistorico.stream().anyMatch(valor -> valor.getId().equals(valorDaMedica.getId())));
+		assertThrows(RegraValorConsultaException.class,
+				() -> valorConsultaMedicoService.listarHistorico(7L, autenticacaoMedicoMaria()));
+		assertDoesNotThrow(() -> valorConsultaMedicoService.listarHistorico(7L, autenticacaoSecretaria()));
+		assertDoesNotThrow(() -> valorConsultaMedicoService.listarHistorico(7L, autenticacaoAdministrador()));
+		ValorConsultaMedico valorCadastradoPelaSecretaria = valorConsultaMedicoService.cadastrarNovaVigencia(
+				8L, new BigDecimal("150.00"), LocalDate.of(2030, 1, 1), autenticacaoSecretaria());
+		ValorConsultaMedico valorCadastradoPeloAdministrador = valorConsultaMedicoService.cadastrarNovaVigencia(
+				8L, new BigDecimal("200.00"), LocalDate.of(2030, 2, 1), autenticacaoAdministrador());
+		assertEquals(8L, valorCadastradoPelaSecretaria.getMedico().getId());
+		assertEquals(8L, valorCadastradoPeloAdministrador.getMedico().getId());
+
+		assertThrows(RegraValorConsultaException.class, () -> valorConsultaMedicoService.cadastrarNovaVigencia(
+				7L, new BigDecimal("150.00"), LocalDate.of(2030, 1, 1), autenticacaoMedicoMaria()));
+		assertThrows(RegraValorConsultaException.class, () -> valorConsultaMedicoService.cadastrarNovaVigencia(
+				6L, new BigDecimal("150.00"), LocalDate.of(2030, 1, 1), autenticacaoPaciente("rui@mail.com")));
+		assertThrows(RegraValorConsultaException.class, () -> valorConsultaMedicoService.cadastrarNovaVigencia(
+				6L, new BigDecimal("150.00"), LocalDate.of(2030, 1, 1), null));
+	}
+
+	@Test
+	void deveProtegerRotasDeValoresEExigirCsrfParaAlteracoes() throws Exception {
+		mockMvc.perform(get("/valor-consulta/medico/6"))
+				.andExpect(status().isUnauthorized());
+
+		mockMvc.perform(get("/valor-consulta/medico/6")
+				.with(user(usuarioDetailsService.loadUserByUsername("rui@mail.com"))))
+				.andExpect(status().isForbidden());
+
+		mockMvc.perform(post("/valor-consulta/medico/6")
+				.with(user(usuarioDetailsService.loadUserByUsername("analima@mail.com"))))
+				.andExpect(status().isForbidden());
 	}
 
 	@Test
@@ -694,6 +740,12 @@ class PwebIiApplicationTests {
 		return new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
 				"analima@mail.com", null,
 				org.springframework.security.core.authority.AuthorityUtils.createAuthorityList("ROLE_SECRETARIA"));
+	}
+
+	private org.springframework.security.core.Authentication autenticacaoAdministrador() {
+		return new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+				"sam@mail.com", null,
+				org.springframework.security.core.authority.AuthorityUtils.createAuthorityList("ROLE_ADMIN"));
 	}
 
 	private org.springframework.security.core.Authentication autenticacaoPaciente(String email) {
