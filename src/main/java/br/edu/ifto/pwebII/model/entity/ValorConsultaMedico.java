@@ -16,6 +16,7 @@ import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+/** Histórico dos valores de consulta praticados por um médico. */
 /**
  * Histórico dos valores de consulta praticados por um médico.
  * A data final, quando informada, também faz parte da vigência.
