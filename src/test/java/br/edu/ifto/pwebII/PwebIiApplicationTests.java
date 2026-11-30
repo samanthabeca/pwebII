@@ -3,6 +3,7 @@ package br.edu.ifto.pwebII;
 import br.edu.ifto.pwebII.model.entity.Agenda;
 import br.edu.ifto.pwebII.model.entity.Agendamento;
 import br.edu.ifto.pwebII.model.entity.Consulta;
+import br.edu.ifto.pwebII.model.entity.ValorConsultaMedico;
 import br.edu.ifto.pwebII.model.entity.StatusAgenda;
 import br.edu.ifto.pwebII.model.entity.StatusAgendamento;
 import br.edu.ifto.pwebII.model.entity.StatusConsulta;
@@ -19,12 +20,15 @@ import br.edu.ifto.pwebII.model.jdbc.repository.PacienteRepository;
 import br.edu.ifto.pwebII.model.jdbc.repository.RegistroProntuarioRepository;
 import br.edu.ifto.pwebII.model.jdbc.repository.SecretariaRepository;
 import br.edu.ifto.pwebII.model.jdbc.repository.UsuarioRepository;
+import br.edu.ifto.pwebII.model.jdbc.repository.ValorConsultaMedicoRepository;
 import br.edu.ifto.pwebII.service.AgendamentoAlteracaoService;
 import br.edu.ifto.pwebII.service.AgendamentoService;
 import br.edu.ifto.pwebII.service.ConsultaCancelamentoService;
 import br.edu.ifto.pwebII.service.RegraAgendaException;
 import br.edu.ifto.pwebII.service.ProntuarioService;
 import br.edu.ifto.pwebII.service.UsuarioDetailsService;
+import br.edu.ifto.pwebII.service.ValorConsultaMedicoService;
+import br.edu.ifto.pwebII.service.RegraValorConsultaException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -111,6 +115,12 @@ class PwebIiApplicationTests {
 
 	@Autowired
 	private ProntuarioService prontuarioService;
+
+	@Autowired
+	private ValorConsultaMedicoRepository valorConsultaMedicoRepository;
+
+	@Autowired
+	private ValorConsultaMedicoService valorConsultaMedicoService;
 
 	@Autowired
 	private UsuarioDetailsService usuarioDetailsService;
@@ -218,6 +228,32 @@ class PwebIiApplicationTests {
 		assertEquals(StatusAgenda.AGENDADO,
 				agendaRepository.findById(horarioAgendado.getId_agenda()).orElseThrow().getStatus());
 		assertFalse(consultaRepository.findByAgendamentoId(agendamento.getId_agendamento()).isPresent());
+	}
+
+	@Test
+	void deveCriarNovaVigenciaEncerrandoAAnteriorESemAlterarSeuValorOuInicio() {
+		ValorConsultaMedico primeiraVigencia = valorConsultaMedicoService.cadastrarNovaVigencia(
+				6L, new BigDecimal("150.00"), LocalDate.of(2026, 1, 1), autenticacaoSecretaria());
+
+		ValorConsultaMedico novaVigencia = valorConsultaMedicoService.cadastrarNovaVigencia(
+				6L, new BigDecimal("180.00"), LocalDate.of(2026, 4, 1), autenticacaoSecretaria());
+
+		List<ValorConsultaMedico> historico = valorConsultaMedicoRepository
+				.findAllByMedico_IdOrderByInicioVigenciaAsc(6L);
+		assertEquals(2, historico.size());
+		assertEquals(primeiraVigencia.getId(), historico.getFirst().getId());
+		assertEquals(new BigDecimal("150.00"), historico.getFirst().getValor());
+		assertEquals(LocalDate.of(2026, 1, 1), historico.getFirst().getInicioVigencia());
+		assertEquals(LocalDate.of(2026, 3, 31), historico.getFirst().getFimVigencia());
+		assertEquals(novaVigencia.getId(), historico.getLast().getId());
+		assertEquals(LocalDate.of(2026, 4, 1), historico.getLast().getInicioVigencia());
+		assertEquals(null, historico.getLast().getFimVigencia());
+
+		assertThrows(RegraValorConsultaException.class, () -> valorConsultaMedicoService.cadastrarNovaVigencia(
+				6L, new BigDecimal("200.00"), LocalDate.of(2026, 4, 1), autenticacaoSecretaria()));
+		assertThrows(RegraValorConsultaException.class, () -> valorConsultaMedicoService.cadastrarNovaVigencia(
+				6L, BigDecimal.ZERO, LocalDate.of(2026, 5, 1), autenticacaoSecretaria()));
+		assertEquals(2, valorConsultaMedicoRepository.findAllByMedico_IdOrderByInicioVigenciaAsc(6L).size());
 	}
 
 	@Test

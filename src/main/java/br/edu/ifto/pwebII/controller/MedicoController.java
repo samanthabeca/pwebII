@@ -7,6 +7,7 @@ import br.edu.ifto.pwebII.model.entity.Usuario;
 import br.edu.ifto.pwebII.model.jdbc.repository.ConsultaRepository;
 import br.edu.ifto.pwebII.model.jdbc.repository.EspecialidadeRepository;
 import br.edu.ifto.pwebII.model.jdbc.repository.MedicoRepository;
+import br.edu.ifto.pwebII.model.jdbc.repository.ValorConsultaMedicoRepository;
 import br.edu.ifto.pwebII.service.CredencialAcessoService;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
@@ -28,16 +29,19 @@ public class MedicoController {
     private final MedicoRepository repository;
     private final ConsultaRepository consultaRep;
     private final EspecialidadeRepository especialidadeRep;
+    private final ValorConsultaMedicoRepository valorConsultaMedicoRep;
     private final CredencialAcessoService credencialAcessoService;
 
     // O Spring injetará o repositório automaticamente
     @Autowired
     public MedicoController(MedicoRepository repository, ConsultaRepository consultaRep,
                             EspecialidadeRepository especialidadeRep,
+                            ValorConsultaMedicoRepository valorConsultaMedicoRep,
                             CredencialAcessoService credencialAcessoService) {
         this.repository = repository;
         this.consultaRep = consultaRep;
         this.especialidadeRep = especialidadeRep;
+        this.valorConsultaMedicoRep = valorConsultaMedicoRep;
         this.credencialAcessoService = credencialAcessoService;
     }
 
@@ -89,6 +93,13 @@ public class MedicoController {
         if (!consultasDoMedico.isEmpty()){
             redirectAttributes.addFlashAttribute("mensagemErro",
                     "Não é possível excluir o(a) médico(a) " + medico.getNome() + ", pois ele(a) possui consultas vinculadas a ele(a).");
+            return "redirect:/medico/list";
+        }
+
+        if (valorConsultaMedicoRep.existsByMedico_Id(id)) {
+            redirectAttributes.addFlashAttribute("mensagemErro",
+                    "Não é possível excluir o(a) médico(a) " + medico.getNome()
+                            + ", pois ele(a) possui histórico de valores de consulta.");
             return "redirect:/medico/list";
         }
 
