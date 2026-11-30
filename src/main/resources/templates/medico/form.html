@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html th:replace="~{fragments/layout :: layout(~{::head}, ~{::main})}">
+
+<head th:replace="~{fragments/head :: head(~{},~{::title})}">
+    <title>Cadastro de Médico</title>
+</head>
+
+<body>
+<header th:replace="~{fragments/header :: header}">
+
+</header>
+<main>
+
+    <div class="container mt-5">
+
+        <h1 th:text="${medico.id == null ? 'Cadastro de Médico' : 'Edição de Médico'}"></h1>
+
+        <form th:action="${medico.id == null} ? @{/medico/save} : @{/medico/update}"
+              th:object="${medico}"
+              method="post">
+
+            <input type="hidden" th:field="*{id}">
+
+            <div class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}" role="alert">
+                <div th:each="erro : ${#fields.globalErrors()}" th:text="${erro}"></div>
+            </div>
+
+            <th:block th:replace="~{fragments/campos-pessoais :: camposPessoais(
+                placeholderNome='Digite o nome do médico',
+                placeholderCpf='Digite o CPF do médico',
+                placeholderEmail='Digite o email do médico')}"></th:block>
+
+            <div class="mb-3">
+                <label for="crm" class="form-label">CRM:</label>
+                <input type="text"
+                       th:field="*{crm}"
+                       id="crm"
+                       class="form-control"
+                       th:classappend="${#fields.hasErrors('crm')} ? 'is-invalid' : ''"
+                       placeholder="Digite o CRM"
+                       maxlength="9"
+                       >
+                <div class="invalid-feedback" th:errors="*{crm}"></div>
+            </div>
+
+            <div class="mb-3">
+                <label for="especialidade" class="form-label">Especialidade:</label>
+                <select th:field="*{especialidade.id_especialidade}" id="especialidade" class="form-select"
+                        th:classappend="${#fields.hasErrors('especialidade.id_especialidade') or #fields.hasErrors('especialidade')} ? 'is-invalid' : ''">
+                    <option value="">-- Selecione uma especialidade --</option>
+                    <option th:each="e : ${especialidade}" th:value="${e.id_especialidade}" th:text="${e.nome}"></option>
+                </select>
+                <div class="invalid-feedback" th:errors="*{especialidade.id_especialidade}"></div>
+                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('especialidade')}" th:errors="*{especialidade}"></div>
+            </div>
+
+            <br/>
+
+            <input type="submit" value="Enviar" class="btn btn-primary">
+            <a th:href="@{/medico/list}" class="btn btn-success">Listar</a>
+            <a th:href="@{/}" class="btn btn-secondary">Voltar</a>
+
+        </form>
+    </div>
+</main>
+</body>
+</html>

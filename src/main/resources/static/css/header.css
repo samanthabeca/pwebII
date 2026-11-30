@@ -1,0 +1,72 @@
+/* Cabeçalho exclusivo da tela de login. */
+.login-page .app-header {
+    width: 100%;
+    max-width: none;
+    padding: 0;
+}
+
+.login-page .app-navbar {
+    min-height: 136px;
+    padding: 18px 0;
+    background-color: #fff !important;
+}
+
+.login-page .app-navbar .container-fluid {
+    width: calc(100% - 3rem);
+    max-width: 1440px;
+    min-height: 100px;
+    margin: 0 auto;
+    padding: 0;
+}
+
+.login-page .btn-entrar {
+    display: none;
+}
+
+.login-page .btn-outline-primary.ms-2 {
+    margin-left: 0 !important;
+}
+
+/* Formulários de cadastro e edição ficam em uma coluna de leitura confortável. */
+main > .container:not(.agenda-periodo-page) > form {
+    max-width: 42rem;
+}
+
+/* Os filtros de horários são uma consulta horizontal, não um formulário de cadastro. */
+main > .container:not(.agenda-periodo-page) > form.horarios-filtros {
+    max-width: none;
+}
+
+main > .container:not(.agenda-periodo-page) > form.agendamento-filtros {
+    max-width: none;
+}
+
+@media (max-width: 767.98px) {
+    .app-navbar .container-fluid {
+        flex-wrap: wrap;
+    }
+
+    .app-navbar > .container-fluid > form,
+    .app-navbar > .container-fluid > .dropdown,
+    .app-navbar > .container-fluid > span,
+    .app-navbar > .container-fluid > a {
+        margin-top: .5rem;
+    }
+
+    .app-navbar .navbar-brand img {
+        height: 72px;
+    }
+
+    .login-page .app-navbar {
+        min-height: auto;
+        padding: 12px 0;
+    }
+
+    .login-page .app-navbar .container-fluid {
+        width: calc(100% - 2rem);
+    }
+
+    .login-page .navbar-brand img {
+        height: 72px;
+    }
+}
