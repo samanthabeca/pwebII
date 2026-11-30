@@ -17,6 +17,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /** Histórico dos valores de consulta praticados por um médico. */
+/**
+ * Histórico dos valores de consulta praticados por um médico.
+ * A data final, quando informada, também faz parte da vigência.
+ */
 @Entity
 @Table(name = "tb_valor_consulta_medico", uniqueConstraints = {
         @UniqueConstraint(name = "uk_valor_consulta_medico_inicio", columnNames = {"id_medico", "inicio_vigencia"})

@@ -231,38 +231,29 @@ class PwebIiApplicationTests {
 	}
 
 	@Test
-	void deveCadastrarEEncontrarPrecoAplicavelSemEscolherPeriodosSobrepostos() {
+	void deveCriarNovaVigenciaEncerrandoAAnteriorESemAlterarSeuValorOuInicio() {
 		ValorConsultaMedico primeiraVigencia = valorConsultaMedicoService.cadastrarNovaVigencia(
 				6L, new BigDecimal("150.00"), LocalDate.of(2026, 1, 1), autenticacaoSecretaria());
-		valorConsultaMedicoService.cadastrarNovaVigencia(
+
+		ValorConsultaMedico novaVigencia = valorConsultaMedicoService.cadastrarNovaVigencia(
 				6L, new BigDecimal("180.00"), LocalDate.of(2026, 4, 1), autenticacaoSecretaria());
 
 		List<ValorConsultaMedico> historico = valorConsultaMedicoRepository
 				.findAllByMedico_IdOrderByInicioVigenciaAsc(6L);
 		assertEquals(2, historico.size());
 		assertEquals(primeiraVigencia.getId(), historico.getFirst().getId());
+		assertEquals(new BigDecimal("150.00"), historico.getFirst().getValor());
+		assertEquals(LocalDate.of(2026, 1, 1), historico.getFirst().getInicioVigencia());
 		assertEquals(LocalDate.of(2026, 3, 31), historico.getFirst().getFimVigencia());
-		assertEquals(new BigDecimal("150.00"), valorConsultaMedicoService.buscarPrecoAplicavel(
-				medicoRepository.findById(6L).orElseThrow(), LocalDate.of(2026, 2, 15)));
-		assertEquals(new BigDecimal("180.00"), valorConsultaMedicoService.buscarPrecoAplicavel(
-				medicoRepository.findById(6L).orElseThrow(), LocalDate.of(2026, 5, 10)));
+		assertEquals(novaVigencia.getId(), historico.getLast().getId());
+		assertEquals(LocalDate.of(2026, 4, 1), historico.getLast().getInicioVigencia());
+		assertEquals(null, historico.getLast().getFimVigencia());
+
+		assertThrows(RegraValorConsultaException.class, () -> valorConsultaMedicoService.cadastrarNovaVigencia(
+				6L, new BigDecimal("200.00"), LocalDate.of(2026, 4, 1), autenticacaoSecretaria()));
 		assertThrows(RegraValorConsultaException.class, () -> valorConsultaMedicoService.cadastrarNovaVigencia(
 				6L, BigDecimal.ZERO, LocalDate.of(2026, 5, 1), autenticacaoSecretaria()));
-		assertThrows(RegraValorConsultaException.class, () -> valorConsultaMedicoService.buscarPrecoAplicavel(
-				medicoRepository.findById(8L).orElseThrow(), LocalDate.of(2026, 5, 10)));
-
-		ValorConsultaMedico periodoAberto = new ValorConsultaMedico();
-		periodoAberto.setMedico(medicoRepository.findById(7L).orElseThrow());
-		periodoAberto.setValor(new BigDecimal("100.00"));
-		periodoAberto.setInicioVigencia(LocalDate.of(2026, 1, 1));
-		valorConsultaMedicoRepository.save(periodoAberto);
-		ValorConsultaMedico periodoSobreposto = new ValorConsultaMedico();
-		periodoSobreposto.setMedico(medicoRepository.findById(7L).orElseThrow());
-		periodoSobreposto.setValor(new BigDecimal("120.00"));
-		periodoSobreposto.setInicioVigencia(LocalDate.of(2026, 2, 1));
-		valorConsultaMedicoRepository.save(periodoSobreposto);
-		assertThrows(RegraValorConsultaException.class, () -> valorConsultaMedicoService.buscarPrecoAplicavel(
-				medicoRepository.findById(7L).orElseThrow(), LocalDate.of(2026, 2, 15)));
+		assertEquals(2, valorConsultaMedicoRepository.findAllByMedico_IdOrderByInicioVigenciaAsc(6L).size());
 	}
 
 	@Test

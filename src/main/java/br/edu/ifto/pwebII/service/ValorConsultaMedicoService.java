@@ -25,7 +25,10 @@ public class ValorConsultaMedicoService {
         this.valorConsultaMedicoRep = valorConsultaMedicoRep;
     }
 
-    /** Registra a primeira vigência ou uma nova vigência posterior à última cadastrada. */
+    /**
+     * Registra a primeira vigência ou uma nova vigência posterior à última cadastrada.
+     * A vigência final é inclusiva; por isso, a anterior termina no dia anterior ao novo início.
+     */
     @Transactional
     public ValorConsultaMedico cadastrarNovaVigencia(Long medicoId, BigDecimal valor,
                                                       LocalDate inicioVigencia,
@@ -33,7 +36,7 @@ public class ValorConsultaMedicoService {
         validarDadosObrigatorios(medicoId, valor, inicioVigencia);
         BigDecimal valorNormalizado = normalizarValor(valor);
 
-        // Serializa inclusões concorrentes para o mesmo histórico.
+        // O bloqueio do médico serializa inclusões concorrentes para o mesmo histórico.
         Medico medico = medicoRep.findByIdComBloqueio(medicoId)
                 .orElseThrow(() -> new RegraValorConsultaException("O médico selecionado não existe."));
         validarPermissaoParaMedico(medico, autenticacao);
@@ -48,6 +51,7 @@ public class ValorConsultaMedicoService {
                 throw new RegraValorConsultaException(
                         "A nova vigência deve iniciar após a data inicial da última vigência cadastrada.");
             }
+
             ultimaVigencia.setFimVigencia(inicioVigencia.minusDays(1));
             valorConsultaMedicoRep.save(ultimaVigencia);
         }
@@ -57,29 +61,6 @@ public class ValorConsultaMedicoService {
         novaVigencia.setValor(valorNormalizado);
         novaVigencia.setInicioVigencia(inicioVigencia);
         return valorConsultaMedicoRep.save(novaVigencia);
-    }
-
-    /** Obtém o preço aplicável na data de referência, com encerramento inclusivo. */
-    public BigDecimal buscarPrecoAplicavel(Medico medico, LocalDate dataReferencia) {
-        if (medico == null || medico.getId() == null || dataReferencia == null) {
-            throw new RegraValorConsultaException("Médico e data de referência são obrigatórios para consultar o preço.");
-        }
-
-        List<ValorConsultaMedico> vigenciasAplicaveis = valorConsultaMedicoRep
-                .findVigenciasAplicaveis(medico.getId(), dataReferencia);
-        if (vigenciasAplicaveis.isEmpty()) {
-            throw new RegraValorConsultaException(
-                    "Não existe preço de consulta cadastrado para este médico na data informada.");
-        }
-        if (vigenciasAplicaveis.size() > 1) {
-            throw new RegraValorConsultaException(
-                    "Existem períodos de preços sobrepostos para este médico na data informada.");
-        }
-        return vigenciasAplicaveis.getFirst().getValor();
-    }
-
-    public BigDecimal buscarPrecoVigenteHoje(Medico medico) {
-        return buscarPrecoAplicavel(medico, LocalDate.now());
     }
 
     private void validarDadosObrigatorios(Long medicoId, BigDecimal valor, LocalDate inicioVigencia) {
@@ -114,6 +95,7 @@ public class ValorConsultaMedicoService {
         if (podeGerenciarValoresDeQualquerMedico(autenticacao)) {
             return;
         }
+
         Medico medicoAutenticado = medicoAutenticado(autenticacao);
         if (!medicoAutenticado.getId().equals(medico.getId())) {
             throw new RegraValorConsultaException("O médico só pode cadastrar valores para si mesmo.");
@@ -124,6 +106,7 @@ public class ValorConsultaMedicoService {
         if (!possuiPerfil(autenticacao, "ROLE_MEDICO")) {
             throw new RegraValorConsultaException("Você não tem permissão para gerenciar valores de consulta.");
         }
+
         return medicoRep.findByEmailIgnoreCase(autenticacao.getName())
                 .orElseThrow(() -> new RegraValorConsultaException(
                         "Não foi possível identificar o médico autenticado."));
