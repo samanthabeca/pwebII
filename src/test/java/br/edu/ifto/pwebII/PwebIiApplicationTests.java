@@ -305,6 +305,60 @@ class PwebIiApplicationTests {
 	}
 
 	@Test
+	@Transactional
+	void deveExibirGestaoDeValoresComMedicoRestritoAoProprioCadastro() throws Exception {
+		ValorConsultaMedico valor = new ValorConsultaMedico();
+		valor.setMedico(medicoRepository.findById(6L).orElseThrow());
+		valor.setValor(new BigDecimal("150.00"));
+		valor.setInicioVigencia(LocalDate.of(2000, 1, 1));
+		valorConsultaMedicoRepository.save(valor);
+
+		mockMvc.perform(get("/valor-consulta").param("medicoId", "7")
+				.with(user(usuarioDetailsService.loadUserByUsername("maria@mail.com"))))
+				.andExpect(status().isOk())
+				.andExpect(view().name("valor-consulta/form"))
+				.andExpect(model().attribute("cadastroValorConsulta",
+						hasProperty("medicoId", is(6L))))
+				.andExpect(content().string(containsString("Maria Souza")))
+				.andExpect(content().string(containsString("Preço atual")));
+
+		mockMvc.perform(get("/valor-consulta").param("medicoId", "6")
+				.with(user(usuarioDetailsService.loadUserByUsername("analima@mail.com"))))
+				.andExpect(status().isOk())
+				.andExpect(view().name("valor-consulta/form"))
+				.andExpect(content().string(containsString("Consultar valores")));
+	}
+
+	@Test
+	@Transactional
+	void deveCadastrarVigenciaPelaTelaEImpedirMedicoDeTrocarOIdentificador() throws Exception {
+		mockMvc.perform(post("/valor-consulta/save")
+				.with(user(usuarioDetailsService.loadUserByUsername("analima@mail.com")))
+				.with(csrf())
+				.param("medicoId", "8")
+				.param("valor", "175.00")
+				.param("inicioVigencia", "2030-01-01"))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(view().name("redirect:/valor-consulta?medicoId=8"));
+		assertEquals(new BigDecimal("175.00"), valorConsultaMedicoRepository
+				.findAllByMedico_IdOrderByInicioVigenciaAsc(8L).getFirst().getValor());
+
+		long valoresDoOutroMedicoAntes = valorConsultaMedicoRepository
+				.findAllByMedico_IdOrderByInicioVigenciaAsc(7L).size();
+		mockMvc.perform(post("/valor-consulta/save")
+				.with(user(usuarioDetailsService.loadUserByUsername("maria@mail.com")))
+				.with(csrf())
+				.param("medicoId", "7")
+				.param("valor", "200.00")
+				.param("inicioVigencia", "2030-02-01"))
+				.andExpect(status().isOk())
+				.andExpect(view().name("valor-consulta/form"))
+				.andExpect(model().attributeHasErrors("cadastroValorConsulta"));
+		assertEquals(valoresDoOutroMedicoAntes, valorConsultaMedicoRepository
+				.findAllByMedico_IdOrderByInicioVigenciaAsc(7L).size());
+	}
+
+	@Test
 	void contextLoads() {
 	}
 

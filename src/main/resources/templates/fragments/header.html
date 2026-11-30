@@ -37,6 +37,8 @@
                             <li sec:authorize="hasRole('ADMIN')"><a th:href="@{/especialidade/form}" class="dropdown-item">🩺 Cadastrar Especialidade</a></li>
                             <li sec:authorize="hasAnyRole('ADMIN','SECRETARIA')"><hr class="dropdown-divider"></li>
                             <li sec:authorize="hasAnyRole('MEDICO','SECRETARIA','ADMIN')"><a th:href="@{/consulta/form}" class="dropdown-item">➕ Cadastrar Consulta</a></li>
+                            <li sec:authorize="hasAnyRole('MEDICO','SECRETARIA','ADMIN')"><hr class="dropdown-divider"></li>
+                            <li sec:authorize="hasAnyRole('MEDICO','SECRETARIA','ADMIN')"><a th:href="@{/valor-consulta}" class="dropdown-item">💲 Gerenciar valores de consulta</a></li>
                             <li sec:authorize="hasRole('ADMIN')"><hr class="dropdown-divider"></li>
                             <li sec:authorize="hasRole('ADMIN')"><a th:href="@{/secretaria/form}" class="dropdown-item">➕ Cadastrar Secretária</a></li>
                             <li sec:authorize="hasRole('ADMIN')"><hr class="dropdown-divider"></li>
