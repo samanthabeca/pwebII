@@ -37,7 +37,14 @@
                 <div th:each="erro : ${#fields.globalErrors()}" th:text="${erro}"></div>
             </div>
 
-            <div class="mb-3">
+            <div class="mb-3" th:if="${consulta.agendamento != null}">
+                <label for="data" class="form-label">Data da Consulta:</label>
+                <input type="text" id="data" class="form-control"
+                       th:value="${#temporals.format(consulta.data, 'dd/MM/yyyy HH:mm')}" readonly>
+                <input type="hidden" th:field="*{data}">
+                <div class="form-text">Data e horário são definidos pelo agendamento.</div>
+            </div>
+            <div class="mb-3" th:unless="${consulta.agendamento != null}">
                 <label for="data" class="form-label">Data da Consulta:</label>
                 <input type="datetime-local" th:field="*{data}" id="data" class="form-control"
                        th:classappend="${#fields.hasErrors('data')} ? 'is-invalid' : ''">
@@ -45,7 +52,13 @@
             </div>
 
             <div class="row">
-                <div class="col-md-6 mb-3">
+                <div class="col-md-6 mb-3" th:if="${consulta.agendamento != null}">
+                    <label for="medico" class="form-label">Médico:</label>
+                    <input type="text" id="medico" class="form-control" th:value="${consulta.medico.nome}" readonly>
+                    <input type="hidden" th:field="*{medico.id}">
+                    <div class="form-text">Médico definido pelo agendamento.</div>
+                </div>
+                <div class="col-md-6 mb-3" th:unless="${consulta.agendamento != null}">
                     <label for="medico" class="form-label">Médico:</label>
                     <select th:field="*{medico.id}" id="medico" class="form-select"
                             th:classappend="${#fields.hasErrors('medico.id') or #fields.hasErrors('medico')} ? 'is-invalid' : ''">
@@ -61,7 +74,13 @@
             </div>
 
             <div class="row">
-                <div class="col-md-6 mb-3">
+                <div class="col-md-6 mb-3" th:if="${consulta.agendamento != null}">
+                    <label for="paciente" class="form-label">Paciente:</label>
+                    <input type="text" id="paciente" class="form-control" th:value="${consulta.paciente.nome}" readonly>
+                    <input type="hidden" th:field="*{paciente.id}">
+                    <div class="form-text">Paciente definido pelo agendamento.</div>
+                </div>
+                <div class="col-md-6 mb-3" th:unless="${consulta.agendamento != null}">
                     <label for="paciente" class="form-label">Paciente:</label>
                     <select th:field="*{paciente.id}" id="paciente" class="form-select"
                             th:classappend="${#fields.hasErrors('paciente.id') or #fields.hasErrors('paciente')} ? 'is-invalid' : ''">
@@ -79,7 +98,7 @@
             <div class="mb-3">
                 <label class="form-label">Valor praticado:</label>
                 <p class="form-control-plaintext"
-                   th:text="${consulta.valorPraticado != null ? 'R$ ' + #numbers.formatDecimal(consulta.valorPraticado, 1, 'POINT', 2, 'COMMA') : 'Não informado'}"></p>
+                   th:text="${consulta.valorPraticado != null ? 'R$ ' + #numbers.formatDecimal(consulta.valorPraticado, 1, 'POINT', 2, 'COMMA') : 'Valor não informado'}"></p>
             </div>
             <div class="mb-3">
                 <label for="observacao" class="form-label">Observação administrativa:</label>
