@@ -92,6 +92,30 @@ public class ValorConsultaMedicoService {
                 && !podeGerenciarValoresDeQualquerMedico(autenticacao);
     }
 
+    /**
+     * Pesquisa o histórico autorizado, incluindo vigências que apenas se
+     * sobrepõem parcialmente ao intervalo pesquisado.
+     */
+    public List<ValorConsultaMedico> pesquisarHistorico(Long medicoId, LocalDate inicioPeriodo,
+                                                         LocalDate fimPeriodo, Authentication autenticacao) {
+        if (inicioPeriodo != null && fimPeriodo != null && fimPeriodo.isBefore(inicioPeriodo)) {
+            throw new RegraValorConsultaException("A data final do filtro não pode ser anterior à data inicial.");
+        }
+
+        Long medicoIdAutorizado = medicoId;
+        if (medicoIdAutorizado != null) {
+            Medico medico = medicoRep.findById(medicoIdAutorizado)
+                    .orElseThrow(() -> new RegraValorConsultaException("O médico selecionado não existe."));
+            validarPermissaoParaMedico(medico, autenticacao);
+        } else if (medicoEstaRestritoAPropriosValores(autenticacao)) {
+            medicoIdAutorizado = medicoAutenticado(autenticacao).getId();
+        } else if (!podeGerenciarValoresDeQualquerMedico(autenticacao)) {
+            medicoAutenticado(autenticacao);
+        }
+
+        return valorConsultaMedicoRep.findComIntersecaoDePeriodo(medicoIdAutorizado, inicioPeriodo, fimPeriodo);
+    }
+
     /** Obtém o preço aplicável na data de referência, com encerramento inclusivo. */
     public BigDecimal buscarPrecoAplicavel(Medico medico, LocalDate dataReferencia) {
         if (medico == null || medico.getId() == null || dataReferencia == null) {
