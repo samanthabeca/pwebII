@@ -885,6 +885,29 @@ class PwebIiApplicationTests {
 		assertFalse(consultaRepository.findByAgendamentoId(agendamento.getId_agendamento()).isPresent());
 	}
 
+	@Test
+	@Transactional
+	void deveUsarOValorDaVigenciaDoAtendimentoEManterOSnapshotAposReajustes() {
+		valorConsultaMedicoService.cadastrarNovaVigencia(8L, new BigDecimal("120.00"),
+				LocalDate.of(2026, 2, 1), autenticacaoSecretaria());
+		valorConsultaMedicoService.cadastrarNovaVigencia(8L, new BigDecimal("180.00"),
+				LocalDate.of(2026, 3, 1), autenticacaoSecretaria());
+
+		Agenda agendaDeFevereiro = agendaRepository.save(criarAgenda(8L, LocalDate.of(2026, 2, 20),
+				LocalTime.of(10, 0), StatusAgenda.AGENDADO));
+		Agendamento agendamento = criarAgendamento(agendaDeFevereiro);
+
+		agendamentoAlteracaoService.confirmarPresenca(agendamento.getId_agendamento(), autenticacaoSecretaria());
+
+		Consulta consulta = consultaRepository.findByAgendamentoId(agendamento.getId_agendamento()).orElseThrow();
+		assertEquals(new BigDecimal("120.00"), consulta.getValorPraticado());
+
+		valorConsultaMedicoService.cadastrarNovaVigencia(8L, new BigDecimal("220.00"),
+				LocalDate.of(2026, 4, 1), autenticacaoSecretaria());
+		assertEquals(new BigDecimal("120.00"), consultaRepository.findById(consulta.getId_consulta())
+				.orElseThrow().getValorPraticado());
+	}
+
 
 	@Test
 	@Transactional
