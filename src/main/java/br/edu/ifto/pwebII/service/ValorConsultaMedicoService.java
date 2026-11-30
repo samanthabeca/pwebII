@@ -63,6 +63,22 @@ public class ValorConsultaMedicoService {
         return valorConsultaMedicoRep.save(novaVigencia);
     }
 
+    /**
+     * Retorna somente o histórico que o usuário autenticado pode consultar.
+     * Administradores e secretárias têm alcance global; médicos visualizam
+     * exclusivamente os próprios valores.
+     */
+    public List<ValorConsultaMedico> listarHistorico(Long medicoId, Authentication autenticacao) {
+        if (medicoId == null) {
+            throw new RegraValorConsultaException("O médico selecionado é obrigatório.");
+        }
+
+        Medico medico = medicoRep.findById(medicoId)
+                .orElseThrow(() -> new RegraValorConsultaException("O médico selecionado não existe."));
+        validarPermissaoParaMedico(medico, autenticacao);
+        return valorConsultaMedicoRep.findAllByMedico_IdOrderByInicioVigenciaAsc(medicoId);
+    }
+
     /** Obtém o preço aplicável na data de referência, com encerramento inclusivo. */
     public BigDecimal buscarPrecoAplicavel(Medico medico, LocalDate dataReferencia) {
         if (medico == null || medico.getId() == null || dataReferencia == null) {
@@ -121,7 +137,7 @@ public class ValorConsultaMedicoService {
 
         Medico medicoAutenticado = medicoAutenticado(autenticacao);
         if (!medicoAutenticado.getId().equals(medico.getId())) {
-            throw new RegraValorConsultaException("O médico só pode cadastrar valores para si mesmo.");
+            throw new RegraValorConsultaException("O médico só pode gerenciar os próprios valores de consulta.");
         }
     }
 

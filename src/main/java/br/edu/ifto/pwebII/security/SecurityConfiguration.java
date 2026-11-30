@@ -38,6 +38,8 @@ public class SecurityConfiguration {
                                 "/medico/form", "/medico/save", "/medico/edit/**", "/medico/update")
                         .hasAnyRole("ADMIN", "SECRETARIA")
                         .requestMatchers("/paciente/remove/**", "/medico/remove/**").hasRole("ADMIN")
+                        .requestMatchers("/valor-consulta", "/valor-consulta/**")
+                        .hasAnyRole("MEDICO", "SECRETARIA", "ADMIN")
                         .requestMatchers("/consulta/form", "/consulta/save").hasAnyRole("MEDICO", "SECRETARIA", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/consulta/*/prontuario").hasRole("MEDICO")
                         .requestMatchers("/consulta/**").hasAnyRole("MEDICO", "SECRETARIA", "ADMIN")
