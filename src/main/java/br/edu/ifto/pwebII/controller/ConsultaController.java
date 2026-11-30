@@ -20,6 +20,8 @@ import br.edu.ifto.pwebII.model.jdbc.repository.RegistroProntuarioRepository;
 import br.edu.ifto.pwebII.service.ConsultaCancelamentoService;
 import br.edu.ifto.pwebII.service.ProntuarioService;
 import br.edu.ifto.pwebII.service.RegraAgendaException;
+import br.edu.ifto.pwebII.service.RegraValorConsultaException;
+import br.edu.ifto.pwebII.service.ValorConsultaMedicoService;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,13 +59,15 @@ public class ConsultaController {
     private final ConsultaCancelamentoService consultaCancelamentoService;
     private final RegistroProntuarioRepository registroProntuarioRep;
     private final ProntuarioService prontuarioService;
+    private final ValorConsultaMedicoService valorConsultaMedicoService;
 
     @Autowired
     public ConsultaController(ConsultaRepository consultaRep, PacienteRepository pacienteRep, MedicoRepository medicoRep,
                               AgendaRepository agendaRep, AgendamentoRepository agendamentoRep,
                               ConsultaCancelamentoService consultaCancelamentoService,
                               RegistroProntuarioRepository registroProntuarioRep,
-                              ProntuarioService prontuarioService) {
+                              ProntuarioService prontuarioService,
+                              ValorConsultaMedicoService valorConsultaMedicoService) {
         this.consultaRep = consultaRep;
         this.pacienteRep = pacienteRep;
         this.medicoRep = medicoRep;
@@ -72,6 +76,7 @@ public class ConsultaController {
         this.consultaCancelamentoService = consultaCancelamentoService;
         this.registroProntuarioRep = registroProntuarioRep;
         this.prontuarioService = prontuarioService;
+        this.valorConsultaMedicoService = valorConsultaMedicoService;
     }
 
     @GetMapping("/form")
@@ -124,6 +129,16 @@ public class ConsultaController {
             return "consulta/cadastro-form";
         }
 
+        BigDecimal valorPraticado;
+        try {
+            valorPraticado = valorConsultaMedicoService.buscarPrecoAplicavel(
+                    agenda.getMedico(), agenda.getData());
+        } catch (RegraValorConsultaException e) {
+            resultado.reject("consulta.valorPraticado.indisponivel", e.getMessage());
+            carregarDadosDoCadastroManual(model);
+            return "consulta/cadastro-form";
+        }
+
         Agendamento agendamento = new Agendamento();
         agendamento.setAgenda(agenda);
         agendamento.setPaciente(paciente);
@@ -136,7 +151,7 @@ public class ConsultaController {
         consulta.setPaciente(paciente);
         consulta.setMedico(agenda.getMedico());
         consulta.setData(agenda.getData().atTime(agenda.getHorario()));
-        consulta.setValor(cadastroConsulta.getValor());
+        consulta.setValorPraticado(valorPraticado);
         consulta.setObservacao(cadastroConsulta.getObservacao());
         consulta.setStatus(StatusConsulta.CRIADA);
         consultaRep.save(consulta);
@@ -329,7 +344,7 @@ public class ConsultaController {
 
     private BigDecimal calcularValorTotal(List<Consulta> consultas) {
         return consultas.stream()
-                .map(Consulta::getValor)
+                .map(Consulta::getValorPraticado)
                 .filter(java.util.Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
@@ -459,13 +474,6 @@ public class ConsultaController {
         if (consulta.getStatus() != StatusConsulta.EM_ATENDIMENTO) {
             return;
         }
-        if (consulta.getValor() == null) {
-            resultado.rejectValue("valor", "consulta.valor.atendimento.obrigatorio",
-                    "Informe o valor da consulta antes de iniciar o atendimento.");
-        } else if (consulta.getValor().signum() <= 0) {
-            resultado.rejectValue("valor", "consulta.valor.atendimento.invalido",
-                    "O valor da consulta deve ser maior que zero.");
-        }
         if (consulta.getObservacao() == null || consulta.getObservacao().isBlank()) {
             resultado.rejectValue("observacao", "consulta.observacao.atendimento.obrigatoria",
                     "Informe a observação sobre o paciente antes de iniciar o atendimento.");
@@ -592,5 +600,6 @@ public class ConsultaController {
         consulta.setPaciente(agendamento.getPaciente());
         consulta.setMedico(agenda.getMedico());
         consulta.setData(agenda.getData().atTime(agenda.getHorario()));
+        consulta.setValorPraticado(consultaPersistida.getValorPraticado());
     }
 }

@@ -63,6 +63,29 @@ public class ValorConsultaMedicoService {
         return valorConsultaMedicoRep.save(novaVigencia);
     }
 
+    /** Obtém o preço aplicável na data de referência, com encerramento inclusivo. */
+    public BigDecimal buscarPrecoAplicavel(Medico medico, LocalDate dataReferencia) {
+        if (medico == null || medico.getId() == null || dataReferencia == null) {
+            throw new RegraValorConsultaException("Médico e data de referência são obrigatórios para consultar o preço.");
+        }
+
+        List<ValorConsultaMedico> vigenciasAplicaveis = valorConsultaMedicoRep
+                .findVigenciasAplicaveis(medico.getId(), dataReferencia);
+        if (vigenciasAplicaveis.isEmpty()) {
+            throw new RegraValorConsultaException(
+                    "Não existe preço de consulta cadastrado para este médico na data informada.");
+        }
+        if (vigenciasAplicaveis.size() > 1) {
+            throw new RegraValorConsultaException(
+                    "Existem períodos de preços sobrepostos para este médico na data informada.");
+        }
+        return vigenciasAplicaveis.getFirst().getValor();
+    }
+
+    public BigDecimal buscarPrecoVigenteHoje(Medico medico) {
+        return buscarPrecoAplicavel(medico, LocalDate.now());
+    }
+
     private void validarDadosObrigatorios(Long medicoId, BigDecimal valor, LocalDate inicioVigencia) {
         if (medicoId == null || valor == null || inicioVigencia == null) {
             throw new RegraValorConsultaException("Médico, valor e data de início da vigência são obrigatórios.");

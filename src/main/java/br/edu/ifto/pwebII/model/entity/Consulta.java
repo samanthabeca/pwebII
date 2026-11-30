@@ -21,8 +21,12 @@ public class Consulta implements Serializable {
     @Column(nullable = false)
     private LocalDateTime data;
 
-    @Column
-    private BigDecimal valor;
+    /**
+     * Preço copiado da vigência do médico no momento em que a consulta é criada.
+     * Pode ser nulo somente em consultas legadas sem evidência do valor praticado.
+     */
+    @Column(name = "valor_praticado", precision = 12, scale = 2)
+    private BigDecimal valorPraticado;
 
     @Size(max = 500, message = "A observação deve ter no máximo 500 caracteres.")
     @Column(length = 500)
@@ -69,12 +73,12 @@ public class Consulta implements Serializable {
         this.data = data;
     }
 
-    public BigDecimal getValor() {
-        return valor;
+    public BigDecimal getValorPraticado() {
+        return valorPraticado;
     }
 
-    public void setValor(BigDecimal valor) {
-        this.valor = valor;
+    public void setValorPraticado(BigDecimal valorPraticado) {
+        this.valorPraticado = valorPraticado;
     }
 
     public String getObservacao() {

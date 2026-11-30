@@ -16,6 +16,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Service
@@ -28,15 +29,18 @@ public class AgendamentoAlteracaoService {
     private final PacienteRepository pacienteRep;
     private final MedicoRepository medicoRep;
     private final ConsultaRepository consultaRep;
+    private final ValorConsultaMedicoService valorConsultaMedicoService;
 
     public AgendamentoAlteracaoService(AgendaRepository agendaRep, AgendamentoRepository agendamentoRep,
                                        PacienteRepository pacienteRep, MedicoRepository medicoRep,
-                                       ConsultaRepository consultaRep) {
+                                       ConsultaRepository consultaRep,
+                                       ValorConsultaMedicoService valorConsultaMedicoService) {
         this.agendaRep = agendaRep;
         this.agendamentoRep = agendamentoRep;
         this.pacienteRep = pacienteRep;
         this.medicoRep = medicoRep;
         this.consultaRep = consultaRep;
+        this.valorConsultaMedicoService = valorConsultaMedicoService;
     }
 
     /**
@@ -124,12 +128,16 @@ public class AgendamentoAlteracaoService {
             throw new RegraAgendaException("Já existe uma consulta vinculada a este agendamento.");
         }
 
+        BigDecimal valorPraticado = valorConsultaMedicoService.buscarPrecoAplicavel(
+                agenda.getMedico(), agenda.getData());
+
         Consulta consulta = new Consulta();
         consulta.setAgendamento(agendamento);
         agendamento.setConsulta(consulta);
         consulta.setPaciente(agendamento.getPaciente());
         consulta.setMedico(agenda.getMedico());
         consulta.setData(agenda.getData().atTime(agenda.getHorario()));
+        consulta.setValorPraticado(valorPraticado);
         consulta.setStatus(br.edu.ifto.pwebII.model.entity.StatusConsulta.CRIADA);
         consultaRep.save(consulta);
         agendamento.setStatus(StatusAgendamento.REALIZADO);

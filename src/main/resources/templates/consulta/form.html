@@ -77,11 +77,9 @@
             </div>
 
             <div class="mb-3">
-                <label for="valor" class="form-label">Valor:</label>
-                <input type="number" th:field="*{valor}" id="valor" class="form-control"
-                       th:classappend="${#fields.hasErrors('valor')} ? 'is-invalid' : ''"
-                       placeholder="Digite o valor da consulta" min="0.01" step="0.01">
-                <div class="invalid-feedback" th:errors="*{valor}"></div>
+                <label class="form-label">Valor praticado:</label>
+                <p class="form-control-plaintext"
+                   th:text="${consulta.valorPraticado != null ? 'R$ ' + #numbers.formatDecimal(consulta.valorPraticado, 1, 'POINT', 2, 'COMMA') : 'Não informado'}"></p>
             </div>
             <div class="mb-3">
                 <label for="observacao" class="form-label">Observação administrativa:</label>
