@@ -55,6 +55,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/agendamento/medico").hasRole("MEDICO")
                         .requestMatchers("/agendamento/list").hasAnyRole("SECRETARIA", "ADMIN")
                         .requestMatchers("/agendamento/**").denyAll()
+                        .requestMatchers("/prontuario/**").hasRole("PACIENTE")
                         .requestMatchers("/agenda/**").hasAnyRole("MEDICO", "SECRETARIA", "ADMIN")
                         .anyRequest().authenticated() // demais requisições exigem usuário autenticado
                 )

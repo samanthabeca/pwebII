@@ -25,4 +25,15 @@ public interface RegistroProntuarioRepository extends JpaRepository<RegistroPron
             order by registro.registradoEm desc
             """)
     List<RegistroProntuario> findAllByPacienteIdOrderByRegistradoEmDesc(@Param("pacienteId") Long pacienteId);
+
+    @Query("""
+            select registro from RegistroProntuario registro
+            join fetch registro.consulta
+            join fetch registro.medico medico
+            left join fetch medico.especialidade
+            where registro.paciente.id = :pacienteId
+            order by registro.registradoEm asc
+            """)
+    List<RegistroProntuario> findHistoricoCompletoByPacienteIdOrderByRegistradoEmAsc(
+            @Param("pacienteId") Long pacienteId);
 }

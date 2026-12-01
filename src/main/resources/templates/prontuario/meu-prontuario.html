@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html th:replace="~{fragments/layout :: layout(~{::head}, ~{::main})}">
+
+<head th:replace="~{fragments/head :: head(~{::link},~{::title})}">
+    <link rel="stylesheet" th:href="@{/css/prontuario.css}">
+    <title>Meu prontuário</title>
+</head>
+
+<body>
+<main>
+    <div class="container prontuario-page py-4 py-md-5">
+        <div class="prontuario-hero rounded-4 p-4 p-md-5 mb-4 text-white">
+            <div class="row align-items-center g-4">
+                <div class="col-md">
+                    <p class="text-uppercase fw-semibold small mb-2 opacity-75">Área do paciente</p>
+                    <h1 class="h2 mb-2">Seu prontuário, sempre à mão</h1>
+                    <p class="mb-0 opacity-75">Acompanhe o histórico clínico registrado pela equipe da clínica.</p>
+                </div>
+                <div class="col-md-auto">
+                    <a th:href="@{/prontuario/pdf}" class="btn btn-light btn-lg fw-semibold px-4">
+                        <span aria-hidden="true">⇩</span> Baixar em PDF
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <aside class="col-lg-4">
+                <section class="card border-0 shadow-sm h-100 prontuario-identificacao">
+                    <div class="card-body p-4">
+                        <div class="avatar-paciente mb-3" aria-hidden="true"
+                             th:text="${#strings.substring(prontuario.paciente.nome, 0, 1)}">P</div>
+                        <h2 class="h4 mb-1" th:text="${prontuario.paciente.nome}">Nome do paciente</h2>
+                        <p class="text-muted mb-4">Dados do titular do prontuário</p>
+
+                        <dl class="mb-0 dados-paciente">
+                            <dt>CPF</dt>
+                            <dd th:text="${prontuario.paciente.cpf.substring(0, 3) + '.' + prontuario.paciente.cpf.substring(3, 6) + '.' + prontuario.paciente.cpf.substring(6, 9) + '-' + prontuario.paciente.cpf.substring(9)}">000.000.000-00</dd>
+                            <dt>E-mail</dt>
+                            <dd class="text-break" th:text="${prontuario.paciente.email}">paciente@email.com</dd>
+                            <dt>Telefone</dt>
+                            <dd th:text="${prontuario.paciente.telefone}">(00) 00000-0000</dd>
+                        </dl>
+                    </div>
+                </section>
+            </aside>
+
+            <div class="col-lg-8">
+                <section class="card border-0 shadow-sm mb-4">
+                    <div class="card-body p-4">
+                        <div class="d-flex align-items-center justify-content-between gap-3 mb-4">
+                            <div>
+                                <p class="text-uppercase text-primary fw-semibold small mb-1">Histórico clínico</p>
+                                <h2 class="h4 mb-0">Registros do prontuário</h2>
+                            </div>
+                            <span class="badge rounded-pill text-bg-primary px-3 py-2"
+                                  th:text="${#lists.size(prontuario.registros) + (#lists.size(prontuario.registros) == 1 ? ' registro' : ' registros')}">0 registros</span>
+                        </div>
+
+                        <div th:if="${#lists.isEmpty(prontuario.registros)}" class="empty-state text-center py-5">
+                            <div class="empty-state-icon" aria-hidden="true">♡</div>
+                            <h3 class="h5 mt-3">Ainda não há registros clínicos</h3>
+                            <p class="text-muted mb-0">Quando houver informações de atendimentos, elas aparecerão aqui.</p>
+                        </div>
+
+                        <ol th:unless="${#lists.isEmpty(prontuario.registros)}" class="timeline list-unstyled mb-0">
+                            <li th:each="registro : ${prontuario.registros}" class="timeline-item">
+                                <div class="timeline-dot" aria-hidden="true"></div>
+                                <article>
+                                    <div class="d-flex flex-column flex-sm-row justify-content-between gap-1 mb-2">
+                                        <h3 class="h6 mb-0" th:text="${registro.medico.nome}">Médico</h3>
+                                        <time class="small text-muted"
+                                              th:text="${#temporals.format(registro.registradoEm, 'dd/MM/yyyy ''às'' HH:mm')}">01/01/2026 às 10:00</time>
+                                    </div>
+                                    <p class="small text-primary fw-semibold mb-2"
+                                       th:text="${registro.medico.especialidade != null ? registro.medico.especialidade.nome : 'Especialidade não informada'}">Especialidade</p>
+                                    <p class="mb-0 texto-registro" th:text="${registro.conteudo}">Registro clínico.</p>
+                                </article>
+                            </li>
+                        </ol>
+                    </div>
+                </section>
+
+                <section class="card border-0 shadow-sm">
+                    <div class="card-body p-4">
+                        <p class="text-uppercase text-primary fw-semibold small mb-1">Atendimentos</p>
+                        <h2 class="h4 mb-4">Histórico de consultas</h2>
+
+                        <p th:if="${#lists.isEmpty(prontuario.consultas)}" class="text-muted mb-0">Nenhuma consulta foi encontrada.</p>
+                        <div th:unless="${#lists.isEmpty(prontuario.consultas)}" class="table-responsive">
+                            <table class="table align-middle mb-0 tabela-consultas">
+                                <thead>
+                                <tr>
+                                    <th>Data</th>
+                                    <th>Médico</th>
+                                    <th>Especialidade</th>
+                                    <th class="text-end">Status</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:each="consulta : ${prontuario.consultas}">
+                                    <td class="text-nowrap" th:text="${#temporals.format(consulta.data, 'dd/MM/yyyy HH:mm')}">01/01/2026 10:00</td>
+                                    <td th:text="${consulta.medico.nome}">Médico</td>
+                                    <td th:text="${consulta.medico.especialidade != null ? consulta.medico.especialidade.nome : 'Não informada'}">Especialidade</td>
+                                    <td class="text-end"><span class="badge text-bg-light border text-dark" th:text="${consulta.status.descricao}">Concluída</span></td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

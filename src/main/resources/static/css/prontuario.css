@@ -1,0 +1,97 @@
+.prontuario-page {
+    max-width: 1140px;
+}
+
+.prontuario-hero {
+    background: linear-gradient(120deg, #0d496d, #1a7491);
+    box-shadow: 0 12px 30px rgba(13, 73, 109, .18);
+}
+
+.prontuario-identificacao {
+    background: linear-gradient(180deg, #f3f9fb, #fff 42%);
+}
+
+.avatar-paciente {
+    align-items: center;
+    background: #0d496d;
+    border: 4px solid #dcedf3;
+    border-radius: 50%;
+    color: #fff;
+    display: flex;
+    font-size: 1.5rem;
+    font-weight: 700;
+    height: 58px;
+    justify-content: center;
+    text-transform: uppercase;
+    width: 58px;
+}
+
+.dados-paciente dt {
+    color: #64748b;
+    font-size: .76rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    margin-top: 1rem;
+    text-transform: uppercase;
+}
+
+.dados-paciente dd {
+    color: #26384a;
+    margin-bottom: 0;
+}
+
+.timeline {
+    border-left: 2px solid #d5e7ee;
+    margin-left: .45rem;
+    padding-left: 1.55rem;
+}
+
+.timeline-item {
+    padding: .15rem 0 1.6rem;
+    position: relative;
+}
+
+.timeline-item:last-child {
+    padding-bottom: 0;
+}
+
+.timeline-dot {
+    background: #1780a0;
+    border: 4px solid #e1f1f6;
+    border-radius: 50%;
+    height: 16px;
+    left: -2.05rem;
+    position: absolute;
+    top: .2rem;
+    width: 16px;
+}
+
+.texto-registro {
+    color: #35465a;
+    line-height: 1.65;
+    white-space: pre-line;
+}
+
+.empty-state-icon {
+    color: #1780a0;
+    font-size: 2.4rem;
+    line-height: 1;
+}
+
+.tabela-consultas th {
+    border-bottom-color: #d5e7ee;
+    color: #64748b;
+    font-size: .76rem;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.tabela-consultas td {
+    color: #35465a;
+}
+
+@media (max-width: 575.98px) {
+    .prontuario-hero .btn {
+        width: 100%;
+    }
+}
