@@ -60,11 +60,13 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -371,6 +373,34 @@ class PwebIiApplicationTests {
 		mockMvc.perform(post("/valor-consulta/medico/6")
 				.with(user(usuarioDetailsService.loadUserByUsername("analima@mail.com"))))
 				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	@Transactional
+	void devePermitirSolicitarRedefinicaoDeSenhaSemExporSeOEmailExiste() throws Exception {
+		mockMvc.perform(get("/login"))
+				.andExpect(status().isOk())
+				.andExpect(content().string(containsString("Esqueceu a senha?")));
+
+		mockMvc.perform(get("/recuperar-senha"))
+				.andExpect(status().isOk())
+				.andExpect(view().name("senha/recuperar-form"));
+
+		mockMvc.perform(post("/recuperar-senha")
+				.with(csrf())
+				.param("email", "rui@mail.com"))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(redirectedUrl("/login"))
+				.andExpect(flash().attribute("mensagemSucesso", containsString("Se houver uma conta ativa")));
+
+		assertNotNull(usuarioRepository.findByLogin("rui@mail.com").orElseThrow().getTokenDefinicaoSenha());
+
+		mockMvc.perform(post("/recuperar-senha")
+				.with(csrf())
+				.param("email", "inexistente@mail.com"))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(redirectedUrl("/login"))
+				.andExpect(flash().attribute("mensagemSucesso", containsString("Se houver uma conta ativa")));
 	}
 
 	@Test
