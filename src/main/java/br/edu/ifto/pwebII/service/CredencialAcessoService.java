@@ -48,19 +48,18 @@ public class CredencialAcessoService {
         this.remetente = remetente;
     }
 
+    @Transactional
     public void criarCredencial(Pessoa pessoa, String nomePerfil) {
         Perfil perfil = perfilRepository.findByNome(nomePerfil)
                 .orElseThrow(() -> new IllegalStateException("Perfil " + nomePerfil + " não encontrado."));
 
-        String token = UUID.randomUUID().toString();
         Usuario usuario = new Usuario(pessoa.getEmail(), passwordEncoder.encode(UUID.randomUUID().toString()));
-        usuario.setTokenDefinicaoSenha(token);
-        usuario.setExpiracaoTokenDefinicaoSenha(Instant.now().plus(VALIDADE_LINK_SENHA));
+        prepararLinkDefinicaoSenha(usuario);
         usuario.adicionarPerfil(perfil);
         usuarioRepository.save(usuario);
         pessoa.associarUsuario(usuario);
 
-        eventPublisher.publishEvent(new LinkDefinicaoSenhaCriadoEvent(pessoa.getEmail(), token));
+        eventPublisher.publishEvent(new LinkDefinicaoSenhaCriadoEvent(pessoa.getEmail(), usuario.getTokenDefinicaoSenha()));
     }
 
     public void sincronizarUsuario(Pessoa pessoa, String emailAnterior) {
@@ -97,6 +96,23 @@ public class CredencialAcessoService {
         usuarioRepository.save(usuario);
     }
 
+    @Transactional
+    public void solicitarRedefinicaoSenha(String email) {
+        usuarioRepository.findByLoginIgnoreCase(email)
+                .filter(Usuario::isAtivo)
+                .ifPresent(usuario -> {
+                    prepararLinkDefinicaoSenha(usuario);
+                    usuarioRepository.save(usuario);
+                    eventPublisher.publishEvent(new LinkDefinicaoSenhaCriadoEvent(
+                            usuario.getLogin(), usuario.getTokenDefinicaoSenha()));
+                });
+    }
+
+    private void prepararLinkDefinicaoSenha(Usuario usuario) {
+        usuario.setTokenDefinicaoSenha(UUID.randomUUID().toString());
+        usuario.setExpiracaoTokenDefinicaoSenha(Instant.now().plus(VALIDADE_LINK_SENHA));
+    }
+
     private boolean tokenAindaValido(Usuario usuario) {
         return usuario.getExpiracaoTokenDefinicaoSenha() != null
                 && usuario.getExpiracaoTokenDefinicaoSenha().isAfter(Instant.now());
@@ -115,10 +131,10 @@ public class CredencialAcessoService {
         SimpleMailMessage mensagem = new SimpleMailMessage();
         mensagem.setFrom(remetente);
         mensagem.setTo(destino);
-        mensagem.setSubject("Defina sua senha - Clínica Simpson");
-        mensagem.setText("Olá!\n\nPara definir sua senha de acesso à Clínica Simpson, acesse o link abaixo:\n"
+        mensagem.setSubject("Redefina sua senha - Clínica Simpson");
+        mensagem.setText("Olá!\n\nPara definir ou redefinir sua senha de acesso à Clínica Simpson, acesse o link abaixo:\n"
                 + urlBase + "/definir-senha?token=" + token
-                + "\n\nEste link expira em 24 horas. Se você não solicitou este cadastro, ignore esta mensagem.");
+                + "\n\nEste link expira em 24 horas. Se você não solicitou esta ação, ignore esta mensagem.");
         mailSender.send(mensagem);
     }
 }
