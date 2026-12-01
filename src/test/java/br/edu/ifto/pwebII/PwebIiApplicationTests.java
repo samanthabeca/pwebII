@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -1315,6 +1316,29 @@ class PwebIiApplicationTests {
 				.andExpect(view().name("paciente/form"))
 				.andExpect(model().attributeHasFieldErrors("paciente", "nome", "cpf", "email", "telefone"))
 				.andExpect(content().string(containsString("O CPF deve conter exatamente 11 dígitos numéricos.")));
+	}
+
+	@Test
+	void pacienteDeveVisualizarApenasSeuProprioProntuario() throws Exception {
+		mockMvc.perform(get("/prontuario")
+				.with(user(usuarioDetailsService.loadUserByUsername("rui@mail.com"))))
+				.andExpect(status().isOk())
+				.andExpect(view().name("prontuario/meu-prontuario"))
+				.andExpect(content().string(containsString("Rui Barbosa")))
+				.andExpect(content().string(containsString("Baixar em PDF")));
+
+		mockMvc.perform(get("/prontuario")
+				.with(user(usuarioDetailsService.loadUserByUsername("sam@mail.com"))))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void pacienteDeveBaixarOProprioProntuarioEmPdf() throws Exception {
+		mockMvc.perform(get("/prontuario/pdf")
+				.with(user(usuarioDetailsService.loadUserByUsername("rui@mail.com"))))
+				.andExpect(status().isOk())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PDF))
+				.andExpect(content().string(org.hamcrest.Matchers.startsWith("%PDF")));
 	}
 
 }

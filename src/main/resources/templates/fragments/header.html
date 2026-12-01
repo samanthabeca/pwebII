@@ -74,6 +74,11 @@
                             <li sec:authorize="hasAnyRole('ADMIN','SECRETARIA')"><a th:href="@{/agendamento/list}" class="dropdown-item">🏥 Agendamentos da clínica</a></li>
                         </ul>
                     </li>
+                    <li sec:authorize="hasRole('PACIENTE')" class="nav-item">
+                        <a th:href="@{/prontuario}" class="nav-link fw-semibold text-primary" aria-label="Acessar meu prontuário">
+                            🩺 Meu prontuário
+                        </a>
+                    </li>
                 </ul>
             </div>
             <span sec:authorize="isAuthenticated()" class="pe-3">
